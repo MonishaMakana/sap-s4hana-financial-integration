@@ -6,13 +6,18 @@ import { IntegrationSummary } from "../types.js";
 
 const router = express.Router();
 
-router.post("/run", async (_req, res) => {
+router.post("/run", async (req, res) => {
   try {
     const invoices = await fetchSapInvoices();
     const customers = await fetchSapCustomers();
     const analyticsRecords = await transformSapInvoices(invoices, customers);
 
-    const ingestion = await ingestAnalyticsRecords(analyticsRecords, "http://localhost:4000/api/analytics/ingest");
+    const host = req.get("x-forwarded-host") || req.get("host");
+    const proto = req.get("x-forwarded-proto") || req.protocol || "https";
+    const baseUrl = `${proto}://${host}`;
+    const ingestionUrl = `${baseUrl}/api/analytics/ingest`;
+
+    const ingestion = await ingestAnalyticsRecords(analyticsRecords, ingestionUrl);
 
     const summary: IntegrationSummary = {
       status: "success",
